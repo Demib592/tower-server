@@ -3,7 +3,8 @@ const PORT = process.env.PORT || 10000;
 let chats = [];
 let poll = null;
 let rooms = {};
-let leaderboard = [];
+let leaderboard = [];let codes = {};
+let announcement = null;
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -85,7 +86,27 @@ const server = http.createServer((req, res) => {
         else leaderboard.push({ name: d.name, money: d.money });
         return res.end(JSON.stringify({ ok: true }));
       }
-      res.end(JSON.stringify({ status: 'Tower Server ON' }));
+      if (url === '/code/create' && req.method === 'POST') {
+        const d = JSON.parse(body || '{}');
+        codes[d.code] = { reward: d.reward, amount: d.amount, tower: d.tower, chests: d.chests, expires: d.expires ? Date.now() + d.expires * 60000 : null, maxUses: d.maxUses || 0, uses: 0, usedBy: [] };
+        return res.end(JSON.stringify({ ok: true }));
+      }
+      if (url === '/code/redeem' && req.method === 'POST') {
+        const d = JSON.parse(body || '{}');
+        let c = codes[d.code];
+        if (!c) return res.end(JSON.stringify({ error: 'Нет такого кода!' }));
+        if (c.expires && Date.now() > c.expires) return res.end(JSON.stringify({ error: 'Код истёк!' }));
+        if (c.maxUses && c.uses >= c.maxUses) return res.end(JSON.stringify({ error: 'Код закончился!' }));
+        if (c.usedBy.includes(d.name)) return res.end(JSON.stringify({ error: 'Ты уже использовал!' }));
+        c.uses++; c.usedBy.push(d.name);
+        return res.end(JSON.stringify({ ok: true, reward: c.reward, amount: c.amount, tower: c.tower, chests: c.chests }));
+      }
+      if (url === '/announce' && req.method === 'GET') return res.end(JSON.stringify(announcement));
+      if (url === '/announce' && req.method === 'POST') {
+        const d = JSON.parse(body || '{}');
+        announcement = { text: d.text, time: Date.now() };
+        return res.end(JSON.stringify({ ok: true }));
+                                                                }      res.end(JSON.stringify({ status: 'Tower Server ON' }));
     } catch (e) { res.end(JSON.stringify({ error: 'err' })); }
   });
 });
